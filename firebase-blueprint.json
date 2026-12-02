@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated property manager or compliance staff profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["manager", "compliance_officer", "admin"] },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "organization", "createdAt", "updatedAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Regulated affordable housing property configuration (LIHTC, Section 8, Bonds, CHFA).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "county": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "zip": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "binCode": { "type": "string", "maxLength": 64 },
+        "programTypes": { "type": "array" },
+        "minimumSetAside": { "type": "string", "enum": ["20_50", "40_60", "AVG_INCOME"] },
+        "compliancePeriod": { "type": "string", "enum": ["YEARS_1_15", "POST_YEAR_15"] },
+        "totalUnits": { "type": "number" },
+        "lowIncomeUnits": { "type": "number" },
+        "totalSqFt": { "type": "number" },
+        "lowIncomeSqFt": { "type": "number" },
+        "passbookRate": { "type": "number" },
+        "assetThreshold": { "type": "number" },
+        "ami50Base4P": { "type": "number" },
+        "ua0BR": { "type": "number" },
+        "ua1BR": { "type": "number" },
+        "ua2BR": { "type": "number" },
+        "ua3BR": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "name", "address", "city", "county", "state", "zip",
+        "binCode", "programTypes", "minimumSetAside", "compliancePeriod",
+        "totalUnits", "lowIncomeUnits", "totalSqFt", "lowIncomeSqFt",
+        "passbookRate", "assetThreshold", "ami50Base4P",
+        "ua0BR", "ua1BR", "ua2BR", "ua3BR", "createdAt", "updatedAt"
+      ]
+    },
+    "Unit": {
+      "title": "Unit",
+      "description": "Physical apartment unit with AMI designation, square footage, gross rent components, and vacancy/occupancy state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "unitNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "buildingCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "bedrooms": { "type": "number" },
+        "sqFt": { "type": "number" },
+        "amiDesignation": { "type": "number" },
+        "programStatus": { "type": "string", "enum": ["RESTRICTED", "MARKET"] },
+        "occupancyStatus": { "type": "string", "enum": ["VACANT_DIRTY", "VACANT_READY", "OCCUPIED", "NOTICE_TO_VACATE"] },
+        "vacatedAtStr": { "type": "string", "maxLength": 24 },
+        "makeReadyDeadlineStr": { "type": "string", "maxLength": 24 },
+        "contractRent": { "type": "number" },
+        "utilityAllowance": { "type": "number" },
+        "nonOptionalFees": { "type": "number" },
+        "hapSubsidy": { "type": "number" },
+        "currentResidentName": { "type": "string", "maxLength": 160 },
+        "currentApplicationId": { "type": "string", "maxLength": 128 },
+        "moveInDateStr": { "type": "string", "maxLength": 24 },
+        "anniversaryMonth": { "type": "number" },
+        "isOverIncome140": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "propertyId", "unitNumber", "buildingCode", "bedrooms", "sqFt",
+        "amiDesignation", "programStatus", "occupancyStatus", "vacatedAtStr", "makeReadyDeadlineStr",
+        "contractRent", "utilityAllowance", "nonOptionalFees", "hapSubsidy",
+        "currentResidentName", "currentApplicationId", "moveInDateStr", "anniversaryMonth",
+        "isOverIncome140", "createdAt", "updatedAt"
+      ]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Household move-in application with HOTMA income, assets, student rule, VAWA disclosures, and unit assignment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetUnitId": { "type": "string", "maxLength": 128 },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "householdSizeCounted": { "type": "number" },
+        "excludedMembersCount": { "type": "number" },
+        "members": { "type": "array" },
+        "assets": { "type": "array" },
+        "earnedIncomeTotal": { "type": "number" },
+        "unearnedIncomeTotal": { "type": "number" },
+        "studentAidCountableTotal": { "type": "number" },
+        "netAssetsTotal": { "type": "number" },
+        "assetIncomeTotal": { "type": "number" },
+        "totalAnnualIncome": { "type": "number" },
+        "amiPercentTier": { "type": "number" },
+        "amiLimitApplied": { "type": "number" },
+        "studentRulePassed": { "type": "boolean" },
+        "studentExemption": { "type": "string", "maxLength": 120 },
+        "incomeEligible": { "type": "boolean" },
+        "rentCompliant": { "type": "boolean" },
+        "verificationTier": { "type": "string", "enum": ["THIRD_PARTY_WRITTEN", "EIV_MIXED", "ORAL_VERBAL", "SELF_CERT"] },
+        "vawa5380Provided": { "type": "boolean" },
+        "vawa5382Provided": { "type": "boolean" },
+        "verificationDateStr": { "type": "string", "maxLength": 24 },
+        "proposedMoveInDateStr": { "type": "string", "maxLength": 24 },
+        "packetStep": { "type": "number" },
+        "status": { "type": "string", "enum": ["DRAFT", "UNDER_REVIEW", "APPROVED", "LEASED", "REJECTED"] },
+        "rejectionReasonCode": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "propertyId", "targetUnitId", "applicantName",
+        "householdSizeCounted", "excludedMembersCount", "members", "assets",
+        "earnedIncomeTotal", "unearnedIncomeTotal", "studentAidCountableTotal",
+        "netAssetsTotal", "assetIncomeTotal", "totalAnnualIncome",
+        "amiPercentTier", "amiLimitApplied", "studentRulePassed", "studentExemption",
+        "incomeEligible", "rentCompliant", "verificationTier",
+        "vawa5380Provided", "vawa5382Provided", "verificationDateStr", "proposedMoveInDateStr",
+        "packetStep", "status", "rejectionReasonCode", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "Certification": {
+      "title": "Certification",
+      "description": "Unified Tenant Income Certification (TIC/BAR), 120/90/60/30-day recertification notice tracking, 140% NAU flag, and TRACS 4350 readiness.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "residentName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "certType": { "type": "string", "enum": ["MOVE_IN_TIC", "ANNUAL_FULL_TIC", "ANNUAL_BAR", "INTERIM_TIC", "UNIT_TRANSFER_TIC", "MOVE_OUT"] },
+        "effectiveDateStr": { "type": "string", "maxLength": 24 },
+        "anniversaryMonth": { "type": "number" },
+        "householdSize": { "type": "number" },
+        "totalAnnualIncome": { "type": "number" },
+        "amiLimit": { "type": "number" },
+        "pctOfLimit": { "type": "number" },
+        "isOver140Nau": { "type": "boolean" },
+        "tenantRent": { "type": "number" },
+        "utilityAllowance": { "type": "number" },
+        "nonOptionalFees": { "type": "number" },
+        "hapSubsidy": { "type": "number" },
+        "grossRent": { "type": "number" },
+        "maxAllowedGrossRent": { "type": "number" },
+        "notice120SentStr": { "type": "string", "maxLength": 24 },
+        "notice90SentStr": { "type": "string", "maxLength": 24 },
+        "notice60SentStr": { "type": "string", "maxLength": 24 },
+        "notice30SentStr": { "type": "string", "maxLength": 24 },
+        "deliveryChannels": { "type": "array" },
+        "binderRef": { "type": "string", "maxLength": 160 },
+        "tracsStatus": { "type": "string", "enum": ["NOT_REQUIRED", "PENDING_BATCH", "VALIDATED", "TRANSMITTED"] },
+        "status": { "type": "string", "enum": ["UPCOMING", "NOTICES_ACTIVE", "IN_REVIEW", "CORRECTION_REQUIRED", "COMPLETED"] },
+        "rejectionNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "propertyId", "unitId", "applicationId", "residentName",
+        "certType", "effectiveDateStr", "anniversaryMonth", "householdSize",
+        "totalAnnualIncome", "amiLimit", "pctOfLimit", "isOver140Nau",
+        "tenantRent", "utilityAllowance", "nonOptionalFees", "hapSubsidy",
+        "grossRent", "maxAllowedGrossRent",
+        "notice120SentStr", "notice90SentStr", "notice60SentStr", "notice30SentStr",
+        "deliveryChannels", "binderRef", "tracsStatus", "status", "rejectionNotes",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing PII (email, displayName); readable/writable only by owning user or verified admin."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Managed regulated housing properties owned by authenticated portfolio managers."
+    },
+    "/units/{unitId}": {
+      "schema": { "$ref": "#/entities/Unit" },
+      "description": "Units linked to parent Property and ownerId, tracking AMI designations, rent math, and vacancy deadlines."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Household leasing intake packets and HOTMA income/asset eligibility computations."
+    },
+    "/certifications/{certificationId}": {
+      "schema": { "$ref": "#/entities/Certification" },
+      "description": "Move-in, annual, interim, and unit-transfer certifications with 120/90/60/30-day notice timelines."
+    }
+  }
+}

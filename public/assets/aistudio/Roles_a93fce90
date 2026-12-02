@@ -1,0 +1,49 @@
+﻿CoolerIQ User & Role Definitions
+Access control and operational responsibility matrix for CoolerIQ.
+Overview Matrix
+Role
+	Scope
+	Primary Responsibility
+	Financial & Billing Access
+	Store Staff
+	Local Store / Cooler
+	Day-to-day visual scans, invoice uploads, sales slips
+	None
+	Store Owner
+	Client Account
+	Store setup, vendor management, profitability metrics
+	View Profit Reports / Local Accounts
+	Subscription Manager
+	Client Account
+	Billing details, tier management, membership
+	Billing & Subscription Only
+	Platform Admin
+	System Wide
+	Tenant isolation, platform infrastructure
+	Full Internal System Control
+	Role Descriptions
+1. Store Staff / Cooler Operations
+* Primary Function: Scans doors/shelves/facings during setup, takes photos of incoming vendor invoices, and captures daily sales reports.
+* Permissions:
+   * Perform initial visual inventory scan and setup.
+   * Scan multi-vendor invoices and daily sales slips.
+   * View current stock counts for assigned cooler doors.
+   * No access to financial management, client data settings, or subscription controls.
+2. Store Owner / Client Admin
+* Primary Function: Manages store configuration, custom limits, vendor setups, and views profitability metrics.
+* Permissions:
+   * Configure initial setup limits (up to 30 doors, 10 shelves per door, 10 facings per shelf / 100 facings per section).
+   * Add and manage multiple beverage vendors.
+   * View real-time profit reports comparing unit cost against daily sales revenue.
+   * Manage store-level data access and local staff accounts.
+3. Account / Subscription Manager
+* Primary Function: Handles client membership tier and billing.
+* Permissions:
+   * Access subscription settings and paywall controls.
+   * Manage billing details and tier upgrades.
+   * Gated from operational cooler scanning tasks unless dual-assigned.
+4. Multi-Tenant Platform Administrator (Internal)
+* Primary Function: Maintains overall SaaS architecture and strict data isolation across client organizations.
+* Permissions:
+   * Enforce tenant isolation boundaries to guarantee client data is strictly segregated.
+   * Manage global platform infrastructure and landing page subscription gateways.

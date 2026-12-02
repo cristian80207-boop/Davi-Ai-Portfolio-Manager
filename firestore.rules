@@ -1,0 +1,471 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Primitive Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'crisis80215@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isDocOwner() {
+      return isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    function propertyOwnedByCaller(propertyId) {
+      return isValidId(propertyId) &&
+        exists(/databases/$(database)/documents/properties/$(propertyId)) &&
+        get(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId == request.auth.uid;
+    }
+
+    function unitOwnedByCaller(unitId) {
+      return isValidId(unitId) &&
+        exists(/databases/$(database)/documents/units/$(unitId)) &&
+        get(/databases/$(database)/documents/units/$(unitId)).data.ownerId == request.auth.uid;
+    }
+
+    function isBoundedStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'organization', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'organization', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) && data.uid == userId &&
+        isBoundedStr(data.email, 3, 254) &&
+        isBoundedStr(data.displayName, 1, 120) &&
+        data.role in ['manager', 'compliance_officer', 'admin'] &&
+        isBoundedStr(data.organization, 1, 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProperty(data, propId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'address', 'city', 'county', 'state', 'zip',
+          'binCode', 'programTypes', 'minimumSetAside', 'compliancePeriod',
+          'totalUnits', 'lowIncomeUnits', 'totalSqFt', 'lowIncomeSqFt',
+          'passbookRate', 'assetThreshold', 'ami50Base4P',
+          'ua0BR', 'ua1BR', 'ua2BR', 'ua3BR', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'address', 'city', 'county', 'state', 'zip',
+          'binCode', 'programTypes', 'minimumSetAside', 'compliancePeriod',
+          'totalUnits', 'lowIncomeUnits', 'totalSqFt', 'lowIncomeSqFt',
+          'passbookRate', 'assetThreshold', 'ami50Base4P',
+          'ua0BR', 'ua1BR', 'ua2BR', 'ua3BR', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == propId &&
+        isValidId(data.ownerId) &&
+        isBoundedStr(data.name, 2, 160) &&
+        isBoundedStr(data.address, 2, 200) &&
+        isBoundedStr(data.city, 1, 100) &&
+        isBoundedStr(data.county, 1, 100) &&
+        isBoundedStr(data.state, 2, 40) &&
+        isBoundedStr(data.zip, 3, 20) &&
+        isBoundedStr(data.binCode, 0, 64) &&
+        data.programTypes is list && data.programTypes.size() >= 1 && data.programTypes.size() <= 5 &&
+        data.programTypes[0] is string &&
+        data.minimumSetAside in ['20_50', '40_60', 'AVG_INCOME'] &&
+        data.compliancePeriod in ['YEARS_1_15', 'POST_YEAR_15'] &&
+        data.totalUnits is number && data.totalUnits >= 1 && data.totalUnits <= 5000 &&
+        data.lowIncomeUnits is number && data.lowIncomeUnits >= 0 && data.lowIncomeUnits <= data.totalUnits &&
+        data.totalSqFt is number && data.totalSqFt >= 100 && data.totalSqFt <= 10000000 &&
+        data.lowIncomeSqFt is number && data.lowIncomeSqFt >= 0 && data.lowIncomeSqFt <= data.totalSqFt &&
+        data.passbookRate is number && data.passbookRate >= 0 && data.passbookRate <= 0.25 &&
+        data.assetThreshold is number && data.assetThreshold >= 0 && data.assetThreshold <= 1000000 &&
+        data.ami50Base4P is number && data.ami50Base4P >= 10000 && data.ami50Base4P <= 500000 &&
+        data.ua0BR is number && data.ua0BR >= 0 && data.ua0BR <= 2000 &&
+        data.ua1BR is number && data.ua1BR >= 0 && data.ua1BR <= 2000 &&
+        data.ua2BR is number && data.ua2BR >= 0 && data.ua2BR <= 2000 &&
+        data.ua3BR is number && data.ua3BR >= 0 && data.ua3BR <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUnit(data, unitId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'propertyId', 'unitNumber', 'buildingCode', 'bedrooms', 'sqFt',
+          'amiDesignation', 'programStatus', 'occupancyStatus', 'vacatedAtStr', 'makeReadyDeadlineStr',
+          'contractRent', 'utilityAllowance', 'nonOptionalFees', 'hapSubsidy',
+          'currentResidentName', 'currentApplicationId', 'moveInDateStr', 'anniversaryMonth',
+          'isOverIncome140', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'propertyId', 'unitNumber', 'buildingCode', 'bedrooms', 'sqFt',
+          'amiDesignation', 'programStatus', 'occupancyStatus', 'vacatedAtStr', 'makeReadyDeadlineStr',
+          'contractRent', 'utilityAllowance', 'nonOptionalFees', 'hapSubsidy',
+          'currentResidentName', 'currentApplicationId', 'moveInDateStr', 'anniversaryMonth',
+          'isOverIncome140', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == unitId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.propertyId) &&
+        isBoundedStr(data.unitNumber, 1, 32) &&
+        isBoundedStr(data.buildingCode, 1, 32) &&
+        data.bedrooms is number && data.bedrooms >= 0 && data.bedrooms <= 6 &&
+        data.sqFt is number && data.sqFt >= 100 && data.sqFt <= 10000 &&
+        data.amiDesignation is number && data.amiDesignation >= 20 && data.amiDesignation <= 120 &&
+        data.programStatus in ['RESTRICTED', 'MARKET'] &&
+        data.occupancyStatus in ['VACANT_DIRTY', 'VACANT_READY', 'OCCUPIED', 'NOTICE_TO_VACATE'] &&
+        isBoundedStr(data.vacatedAtStr, 0, 24) &&
+        isBoundedStr(data.makeReadyDeadlineStr, 0, 24) &&
+        data.contractRent is number && data.contractRent >= 0 && data.contractRent <= 20000 &&
+        data.utilityAllowance is number && data.utilityAllowance >= 0 && data.utilityAllowance <= 5000 &&
+        data.nonOptionalFees is number && data.nonOptionalFees >= 0 && data.nonOptionalFees <= 5000 &&
+        data.hapSubsidy is number && data.hapSubsidy >= 0 && data.hapSubsidy <= 20000 &&
+        isBoundedStr(data.currentResidentName, 0, 160) &&
+        isBoundedStr(data.currentApplicationId, 0, 128) &&
+        isBoundedStr(data.moveInDateStr, 0, 24) &&
+        data.anniversaryMonth is number && data.anniversaryMonth >= 0 && data.anniversaryMonth <= 12 &&
+        data.isOverIncome140 is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data, appId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'propertyId', 'targetUnitId', 'applicantName',
+          'householdSizeCounted', 'excludedMembersCount', 'members', 'assets',
+          'earnedIncomeTotal', 'unearnedIncomeTotal', 'studentAidCountableTotal',
+          'netAssetsTotal', 'assetIncomeTotal', 'totalAnnualIncome',
+          'amiPercentTier', 'amiLimitApplied', 'studentRulePassed', 'studentExemption',
+          'incomeEligible', 'rentCompliant', 'verificationTier',
+          'vawa5380Provided', 'vawa5382Provided', 'verificationDateStr', 'proposedMoveInDateStr',
+          'packetStep', 'status', 'rejectionReasonCode', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'propertyId', 'targetUnitId', 'applicantName',
+          'householdSizeCounted', 'excludedMembersCount', 'members', 'assets',
+          'earnedIncomeTotal', 'unearnedIncomeTotal', 'studentAidCountableTotal',
+          'netAssetsTotal', 'assetIncomeTotal', 'totalAnnualIncome',
+          'amiPercentTier', 'amiLimitApplied', 'studentRulePassed', 'studentExemption',
+          'incomeEligible', 'rentCompliant', 'verificationTier',
+          'vawa5380Provided', 'vawa5382Provided', 'verificationDateStr', 'proposedMoveInDateStr',
+          'packetStep', 'status', 'rejectionReasonCode', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == appId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.propertyId) &&
+        isBoundedStr(data.targetUnitId, 0, 128) &&
+        isBoundedStr(data.applicantName, 2, 160) &&
+        data.householdSizeCounted is number && data.householdSizeCounted >= 1 && data.householdSizeCounted <= 20 &&
+        data.excludedMembersCount is number && data.excludedMembersCount >= 0 && data.excludedMembersCount <= 10 &&
+        data.members is list && data.members.size() >= 1 && data.members.size() <= 15 && data.members[0] is map &&
+        data.assets is list && data.assets.size() <= 25 && (data.assets.size() == 0 || data.assets[0] is map) &&
+        data.earnedIncomeTotal is number && data.earnedIncomeTotal >= 0 && data.earnedIncomeTotal <= 5000000 &&
+        data.unearnedIncomeTotal is number && data.unearnedIncomeTotal >= 0 && data.unearnedIncomeTotal <= 5000000 &&
+        data.studentAidCountableTotal is number && data.studentAidCountableTotal >= 0 && data.studentAidCountableTotal <= 1000000 &&
+        data.netAssetsTotal is number && data.netAssetsTotal >= 0 && data.netAssetsTotal <= 50000000 &&
+        data.assetIncomeTotal is number && data.assetIncomeTotal >= 0 && data.assetIncomeTotal <= 5000000 &&
+        data.totalAnnualIncome is number && data.totalAnnualIncome >= 0 && data.totalAnnualIncome <= 10000000 &&
+        data.amiPercentTier is number && data.amiPercentTier >= 20 && data.amiPercentTier <= 120 &&
+        data.amiLimitApplied is number && data.amiLimitApplied >= 0 && data.amiLimitApplied <= 1000000 &&
+        data.studentRulePassed is bool &&
+        isBoundedStr(data.studentExemption, 0, 120) &&
+        data.incomeEligible is bool &&
+        data.rentCompliant is bool &&
+        data.verificationTier in ['THIRD_PARTY_WRITTEN', 'EIV_MIXED', 'ORAL_VERBAL', 'SELF_CERT'] &&
+        data.vawa5380Provided is bool &&
+        data.vawa5382Provided is bool &&
+        isBoundedStr(data.verificationDateStr, 0, 24) &&
+        isBoundedStr(data.proposedMoveInDateStr, 0, 24) &&
+        data.packetStep is number && data.packetStep >= 1 && data.packetStep <= 5 &&
+        data.status in ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'LEASED', 'REJECTED'] &&
+        isBoundedStr(data.rejectionReasonCode, 0, 160) &&
+        isBoundedStr(data.notes, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertification(data, certId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'propertyId', 'unitId', 'applicationId', 'residentName',
+          'certType', 'effectiveDateStr', 'anniversaryMonth', 'householdSize',
+          'totalAnnualIncome', 'amiLimit', 'pctOfLimit', 'isOver140Nau',
+          'tenantRent', 'utilityAllowance', 'nonOptionalFees', 'hapSubsidy',
+          'grossRent', 'maxAllowedGrossRent',
+          'notice120SentStr', 'notice90SentStr', 'notice60SentStr', 'notice30SentStr',
+          'deliveryChannels', 'binderRef', 'tracsStatus', 'status', 'rejectionNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'propertyId', 'unitId', 'applicationId', 'residentName',
+          'certType', 'effectiveDateStr', 'anniversaryMonth', 'householdSize',
+          'totalAnnualIncome', 'amiLimit', 'pctOfLimit', 'isOver140Nau',
+          'tenantRent', 'utilityAllowance', 'nonOptionalFees', 'hapSubsidy',
+          'grossRent', 'maxAllowedGrossRent',
+          'notice120SentStr', 'notice90SentStr', 'notice60SentStr', 'notice30SentStr',
+          'deliveryChannels', 'binderRef', 'tracsStatus', 'status', 'rejectionNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == certId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.propertyId) &&
+        isValidId(data.unitId) &&
+        isBoundedStr(data.applicationId, 0, 128) &&
+        isBoundedStr(data.residentName, 2, 160) &&
+        data.certType in ['MOVE_IN_TIC', 'ANNUAL_FULL_TIC', 'ANNUAL_BAR', 'INTERIM_TIC', 'UNIT_TRANSFER_TIC', 'MOVE_OUT'] &&
+        isBoundedStr(data.effectiveDateStr, 0, 24) &&
+        data.anniversaryMonth is number && data.anniversaryMonth >= 1 && data.anniversaryMonth <= 12 &&
+        data.householdSize is number && data.householdSize >= 1 && data.householdSize <= 20 &&
+        data.totalAnnualIncome is number && data.totalAnnualIncome >= 0 && data.totalAnnualIncome <= 10000000 &&
+        data.amiLimit is number && data.amiLimit >= 0 && data.amiLimit <= 1000000 &&
+        data.pctOfLimit is number && data.pctOfLimit >= 0 && data.pctOfLimit <= 5000 &&
+        data.isOver140Nau is bool &&
+        data.tenantRent is number && data.tenantRent >= 0 && data.tenantRent <= 20000 &&
+        data.utilityAllowance is number && data.utilityAllowance >= 0 && data.utilityAllowance <= 5000 &&
+        data.nonOptionalFees is number && data.nonOptionalFees >= 0 && data.nonOptionalFees <= 5000 &&
+        data.hapSubsidy is number && data.hapSubsidy >= 0 && data.hapSubsidy <= 20000 &&
+        data.grossRent is number && data.grossRent >= 0 && data.grossRent <= 30000 &&
+        data.maxAllowedGrossRent is number && data.maxAllowedGrossRent >= 0 && data.maxAllowedGrossRent <= 30000 &&
+        isBoundedStr(data.notice120SentStr, 0, 24) &&
+        isBoundedStr(data.notice90SentStr, 0, 24) &&
+        isBoundedStr(data.notice60SentStr, 0, 24) &&
+        isBoundedStr(data.notice30SentStr, 0, 24) &&
+        data.deliveryChannels is list && data.deliveryChannels.size() <= 4 &&
+        (data.deliveryChannels.size() == 0 || data.deliveryChannels[0] is string) &&
+        isBoundedStr(data.binderRef, 0, 160) &&
+        data.tracsStatus in ['NOT_REQUIRED', 'PENDING_BATCH', 'VALIDATED', 'TRANSMITTED'] &&
+        data.status in ['UPCOMING', 'NOTICES_ACTIVE', 'IN_REVIEW', 'CORRECTION_REQUIRED', 'COMPLETED'] &&
+        isBoundedStr(data.rejectionNotes, 0, 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks (Exhaustive Coverage)
+    // -------------------------------------------------------------------------
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        isOwner(userId) &&
+        incoming().role == 'manager' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (isDocOwner() || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(propertyId) &&
+        isValidProperty(incoming(), propertyId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(propertyId) &&
+        isValidProperty(incoming(), propertyId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isDocOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'address', 'city', 'county', 'state', 'zip', 'binCode',
+              'programTypes', 'minimumSetAside', 'compliancePeriod',
+              'totalUnits', 'lowIncomeUnits', 'totalSqFt', 'lowIncomeSqFt',
+              'passbookRate', 'assetThreshold', 'ami50Base4P',
+              'ua0BR', 'ua1BR', 'ua2BR', 'ua3BR', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(propertyId) && (isDocOwner() || isAdmin());
+    }
+
+    match /units/{unitId} {
+      allow get: if isValidId(unitId) && (isDocOwner() || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(unitId) &&
+        isValidUnit(incoming(), unitId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        propertyOwnedByCaller(incoming().propertyId);
+      allow update: if isVerifiedUser() &&
+        isValidId(unitId) &&
+        isValidUnit(incoming(), unitId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isDocOwner() &&
+            propertyOwnedByCaller(incoming().propertyId) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'occupancyStatus', 'vacatedAtStr', 'makeReadyDeadlineStr',
+                'currentResidentName', 'currentApplicationId', 'moveInDateStr',
+                'anniversaryMonth', 'isOverIncome140', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'occupancyStatus', 'currentResidentName', 'currentApplicationId',
+                'moveInDateStr', 'anniversaryMonth', 'contractRent', 'utilityAllowance',
+                'nonOptionalFees', 'hapSubsidy', 'isOverIncome140', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'unitNumber', 'buildingCode', 'bedrooms', 'sqFt', 'amiDesignation',
+                'programStatus', 'contractRent', 'utilityAllowance', 'nonOptionalFees',
+                'hapSubsidy', 'isOverIncome140', 'occupancyStatus', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(unitId) && (isDocOwner() || isAdmin());
+    }
+
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && (isDocOwner() || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(applicationId) &&
+        isValidApplication(incoming(), applicationId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        propertyOwnedByCaller(incoming().propertyId);
+      allow update: if isVerifiedUser() &&
+        isValidId(applicationId) &&
+        isValidApplication(incoming(), applicationId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isDocOwner() &&
+            !(existing().status in ['LEASED', 'REJECTED']) &&
+            propertyOwnedByCaller(incoming().propertyId) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'targetUnitId', 'applicantName', 'householdSizeCounted', 'excludedMembersCount',
+                'members', 'assets', 'earnedIncomeTotal', 'unearnedIncomeTotal',
+                'studentAidCountableTotal', 'netAssetsTotal', 'assetIncomeTotal',
+                'totalAnnualIncome', 'amiPercentTier', 'amiLimitApplied',
+                'studentRulePassed', 'studentExemption', 'incomeEligible', 'rentCompliant',
+                'verificationTier', 'vawa5380Provided', 'vawa5382Provided',
+                'verificationDateStr', 'proposedMoveInDateStr', 'packetStep', 'notes', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'targetUnitId', 'packetStep', 'rejectionReasonCode', 'notes', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(applicationId) && (isDocOwner() || isAdmin());
+    }
+
+    match /certifications/{certificationId} {
+      allow get: if isValidId(certificationId) && (isDocOwner() || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(certificationId) &&
+        isValidCertification(incoming(), certificationId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        propertyOwnedByCaller(incoming().propertyId) &&
+        unitOwnedByCaller(incoming().unitId);
+      allow update: if isVerifiedUser() &&
+        isValidId(certificationId) &&
+        isValidCertification(incoming(), certificationId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isDocOwner() &&
+            existing().status != 'COMPLETED' &&
+            propertyOwnedByCaller(incoming().propertyId) &&
+            unitOwnedByCaller(incoming().unitId) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'notice120SentStr', 'notice90SentStr', 'notice60SentStr', 'notice30SentStr',
+                'deliveryChannels', 'binderRef', 'status', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'unitId', 'certType', 'effectiveDateStr', 'anniversaryMonth', 'householdSize',
+                'totalAnnualIncome', 'amiLimit', 'pctOfLimit', 'isOver140Nau',
+                'tenantRent', 'utilityAllowance', 'nonOptionalFees', 'hapSubsidy',
+                'grossRent', 'maxAllowedGrossRent', 'binderRef', 'status',
+                'rejectionNotes', 'tracsStatus', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'rejectionNotes', 'tracsStatus', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(certificationId) && (isDocOwner() || isAdmin());
+    }
+  }
+}

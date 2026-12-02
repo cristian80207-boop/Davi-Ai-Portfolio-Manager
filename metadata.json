@@ -1,0 +1,8 @@
+{
+  "name": "Dav I Portfolio Manager",
+  "description": "Regulated affordable housing property management for HUD, Section 8, and LIHTC portfolios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

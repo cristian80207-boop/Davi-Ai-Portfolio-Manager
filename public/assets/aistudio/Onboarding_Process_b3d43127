@@ -1,0 +1,68 @@
+﻿CoolerIQ Onboarding & Setup Workflow
+Standard Operating Procedure & Functional Architecture Overview
+1. Initial Client Setup & Tenant Isolation
+To ensure maximum security and scalability, each newly onboarded client is provisioned within an isolated environment before defining physical cooler dimensions.
+
+
+* Multi-Tenant Architecture: Each onboarded client receives isolated data storage to prevent data leakage across client accounts.
+* Cooler Structure Configuration: Define custom cooler physical parameters during setup.
+Maximum Cooler Configuration Limits
+Dimension Parameter
+	Maximum Allowed Limit
+	Potential Section Capacity
+	Doors
+	Up to 30 doors maximum
+	N/A
+	Shelves
+	Up to 10 shelves per door
+	300 shelves total
+	Facings
+	Up to 10 facings per shelf
+	Up to 100 facings per door section
+	2. Baseline Inventory Scan
+Establishing accurate baseline inventory is required immediately following initial setup to align digital stock levels with physical cooler counts.
+
+
+* Initial Download Step: Upon downloading the app, users perform an initial visual scan of cooler doors, shelves, and facings to establish baseline inventory counts.
+3. Multi-Vendor Order & Receiving Updates
+Streamline inventory reconciliation upon receiving deliveries using automated visual intake processing.
+
+
+* Invoice Photo Scan: Update inventory counts on delivery by capturing photos of vendor invoices.
+* Multi-Vendor Support: Process invoices from multiple beverage vendors seamlessly through manual entry or photo scan.
+4. Sales Tracking & Profitability Analysis
+Capture daily depletions automatically and compare sales performance against baseline unit costs.
+
+
+* Daily Sales Report Capture: Update inventory depletion by snapping a photo of the daily sales report.
+* Sales Quantity & Profit Calculation:
+   * Prompt for product sale quantities.
+   * Automatically calculate profit by comparing recorded unit product costs against daily sales report revenue.
+5. Landing Page & Gated Subscription Access
+Public conversion funnel and feature access management.
+
+
+* Landing Page: Public-facing landing page featuring an animated prototype of the app.
+* Membership Paywall: Membership pricing tiers gate access to app features until an active subscription is purchased.
+
+
+________________
+
+
+Verification Sign-off
+Step
+	Action Required
+	Status
+	Completed By
+	Tenant Provisioning
+	Database & storage isolation setup
+	Pending
+	Person
+	Hardware Setup
+	Cooler structure parameter entry
+	Pending
+	Person
+	Initial Scan
+	Baseline physical stock audit
+	Pending
+	Person

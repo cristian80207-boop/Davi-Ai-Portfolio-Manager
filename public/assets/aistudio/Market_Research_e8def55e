@@ -1,0 +1,15 @@
+﻿* kooleriq/
+* ├── frontend (Next.js)
+* ├── firebase
+* ├── auth
+* ├── dashboard
+* ├── inventory
+* ├── orders
+* ├── scan-hub
+* ├── reports
+* ├── ai-coach
+* ├── firestore rules
+* ├── package.json
+* ├── firebase.json
+* └── README.md
+*
